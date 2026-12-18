@@ -11,4 +11,5 @@ paths = [
   '''apps/api/prisma/seed\.ts''',
   '''\.github/workflows/.*''',
   '''.*\.env\.example''',
+  '''README\.md''',
 ]
