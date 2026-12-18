@@ -1,0 +1,36 @@
+name: Change governance
+on:
+  pull_request:
+    types: [opened, edited, synchronize, labeled, unlabeled]
+permissions: { contents: read, pull-requests: read }
+
+jobs:
+  traceability:
+    name: Issue traceability
+    runs-on: ubuntu-latest
+    steps:
+      - name: PR must reference an issue (Closes #123 / Refs #123)
+        env: { BODY: "${{ github.event.pull_request.body }}", TITLE: "${{ github.event.pull_request.title }}" }
+        run: echo "$TITLE $BODY" | grep -Eiq '(closes|fixes|refs|resolves) #[0-9]+' || { echo "::error::Reference an issue in the PR description"; exit 1; }
+
+  sensitive-changes:
+    name: Rating/eligibility & migration review gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Require review labels for rule and schema changes
+        env:
+          LABELS: "${{ join(github.event.pull_request.labels.*.name, ',') }}"
+          BASE: "${{ github.event.pull_request.base.sha }}"
+        run: |
+          changed=$(git diff --name-only "$BASE" HEAD)
+          echo "$changed"
+          if echo "$changed" | grep -Eq '^apps/engine/app/(rules|engine)\.py$'; then
+            echo "$LABELS" | grep -q 'rating-review-approved' || { echo "::error::Rating/eligibility change needs the 'rating-review-approved' label (actuarial sign-off) and CODEOWNERS approval"; exit 1; }
+            git diff "$BASE" HEAD -- apps/engine/app/rules.py | grep -E '^-\s+"[0-9]{4}\.[0-9]+":' && { echo "::error::Existing rule versions are immutable; add a new version instead"; exit 1; } || true
+          fi
+          if echo "$changed" | grep -q '^apps/api/prisma/migrations/'; then
+            echo "$LABELS" | grep -q 'migration-reviewed' || { echo "::error::Migration change needs the 'migration-reviewed' label"; exit 1; }
+            git diff "$BASE" HEAD --name-status -- apps/api/prisma/migrations | grep -E '^(M|D)' && { echo "::error::Applied migrations must not be edited or deleted"; exit 1; } || true
+          fi

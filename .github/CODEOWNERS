@@ -1,0 +1,7 @@
+# Rating, eligibility and claims-money paths need an extra reviewer.
+/apps/engine/app/rules.py        @Pooja-314
+/apps/engine/app/engine.py       @Pooja-314
+/apps/api/prisma/                @Pooja-314
+/apps/api/src/modules/finance.ts @Pooja-314
+/apps/api/src/modules/workflow.ts @Pooja-314
+/.github/                        @Pooja-314
