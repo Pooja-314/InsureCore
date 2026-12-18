@@ -1,0 +1,487 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  moduleFormat = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum RoleName {
+  POLICYHOLDER
+  AGENT
+  UNDERWRITER
+  CLAIMS_OFFICER
+  FINANCE_OFFICER
+  ADMIN
+}
+
+enum QuoteStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  ISSUED
+  EXPIRED
+}
+
+enum PolicyStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+  LAPSED
+}
+
+enum ClaimStatus {
+  DRAFT
+  SUBMITTED
+  DOCUMENTS_REQUIRED
+  UNDER_REVIEW
+  ASSESSMENT_IN_PROGRESS
+  APPROVED
+  REJECTED
+  APPEALED
+  SETTLEMENT_PENDING
+  SETTLEMENT_PROCESSING
+  SETTLED
+  CLOSED
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SettlementStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        RoleName         @unique
+  description String
+  permissions RolePermission[]
+  users       User[]
+}
+
+model Permission {
+  id    String           @id @default(cuid())
+  key   String           @unique
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model User {
+  id             String         @id @default(cuid())
+  email          String         @unique
+  passwordHash   String
+  fullName       String
+  roleId         String
+  role           Role           @relation(fields: [roleId], references: [id])
+  isActive       Boolean        @default(true)
+  failedLogins   Int            @default(0)
+  lockedUntil    DateTime?
+  createdAt      DateTime       @default(now())
+  refreshTokens  RefreshToken[]
+  customer       Customer?      @relation("CustomerUser")
+  agentCustomers Customer[]     @relation("AgentCustomers")
+  assignedClaims Claim[]        @relation("ClaimAssignee")
+  notifications  Notification[]
+}
+
+model RefreshToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash  String    @unique
+  familyId   String
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedBy String?
+  userAgent  String?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model Customer {
+  id          String     @id @default(cuid())
+  userId      String?    @unique
+  user        User?      @relation("CustomerUser", fields: [userId], references: [id])
+  agentId     String?
+  agent       User?      @relation("AgentCustomers", fields: [agentId], references: [id])
+  fullName    String
+  email       String     @unique
+  phone       String
+  dateOfBirth DateTime   @db.Date
+  /// AES-256-GCM ciphertext of the synthetic national ID; never returned unmasked
+  nationalIdEnc String
+  nationalIdLast4 String
+  kycStatus   String     @default("PENDING")
+  createdAt   DateTime   @default(now())
+  quotes      Quote[]
+  policies    Policy[]
+  claims      Claim[]
+
+  @@index([agentId])
+}
+
+model Product {
+  id           String              @id @default(cuid())
+  code         String              @unique
+  name         String
+  description  String
+  isActive     Boolean             @default(true)
+  coverages    Coverage[]
+  ruleVersions RatingRuleVersion[]
+  quotes       Quote[]
+  policies     Policy[]
+}
+
+model Coverage {
+  id           String   @id @default(cuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id])
+  code         String
+  name         String
+  limitAmount  Decimal  @db.Decimal(14, 2)
+  deductible   Decimal  @db.Decimal(14, 2)
+  exclusions   String[]
+  claimLimit   Int      @default(5)
+
+  @@unique([productId, code])
+}
+
+model RatingRuleVersion {
+  id          String    @id @default(cuid())
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id])
+  version     String
+  isActive    Boolean   @default(false)
+  changeRef   String
+  approvedBy  String
+  createdAt   DateTime  @default(now())
+
+  @@unique([productId, version])
+}
+
+model Quote {
+  id             String      @id @default(cuid())
+  number         String      @unique
+  customerId     String
+  customer       Customer    @relation(fields: [customerId], references: [id])
+  productId      String
+  product        Product     @relation(fields: [productId], references: [id])
+  createdById    String
+  status         QuoteStatus @default(DRAFT)
+  inputs         Json
+  ruleVersion    String
+  netPremium     Decimal     @db.Decimal(14, 2)
+  tax            Decimal     @db.Decimal(14, 2)
+  grossPremium   Decimal     @db.Decimal(14, 2)
+  breakdown      Json
+  sumInsured     Decimal     @db.Decimal(14, 2)
+  deductible     Decimal     @db.Decimal(14, 2)
+  underwriterId  String?
+  decisionNote   String?
+  riskScore      Int?
+  decidedAt      DateTime?
+  createdAt      DateTime    @default(now())
+  policy         Policy?
+
+  @@index([customerId, status])
+  @@index([status, createdAt])
+}
+
+model Policy {
+  id            String         @id @default(cuid())
+  number        String         @unique
+  quoteId       String?        @unique
+  quote         Quote?         @relation(fields: [quoteId], references: [id])
+  customerId    String
+  customer      Customer       @relation(fields: [customerId], references: [id])
+  productId     String
+  product       Product        @relation(fields: [productId], references: [id])
+  status        PolicyStatus   @default(ACTIVE)
+  effectiveDate DateTime       @db.Date
+  expiryDate    DateTime       @db.Date
+  sumInsured    Decimal        @db.Decimal(14, 2)
+  deductible    Decimal        @db.Decimal(14, 2)
+  premium       Decimal        @db.Decimal(14, 2)
+  ruleVersion   String
+  exclusions    String[]
+  renewedFromId String?        @unique
+  renewedFrom   Policy?        @relation("Renewal", fields: [renewedFromId], references: [id])
+  renewedTo     Policy?        @relation("Renewal")
+  version       Int            @default(1)
+  createdAt     DateTime       @default(now())
+  insuredParties InsuredParty[]
+  endorsements  Endorsement[]
+  renewals      Renewal[]
+  claims        Claim[]
+  documents     Document[]
+
+  @@index([customerId, status])
+  @@index([expiryDate])
+}
+
+model InsuredParty {
+  id           String   @id @default(cuid())
+  policyId     String
+  policy       Policy   @relation(fields: [policyId], references: [id], onDelete: Cascade)
+  fullName     String
+  relationship String
+  dateOfBirth  DateTime @db.Date
+}
+
+model Endorsement {
+  id           String        @id @default(cuid())
+  policyId     String
+  policy       Policy        @relation(fields: [policyId], references: [id])
+  requestedById String
+  type         String
+  changes      Json
+  premiumDelta Decimal       @db.Decimal(14, 2) @default(0)
+  status       RequestStatus @default(PENDING)
+  reviewedById String?
+  reviewNote   String?
+  createdAt    DateTime      @default(now())
+  decidedAt    DateTime?
+
+  @@index([policyId, status])
+}
+
+model Renewal {
+  id            String        @id @default(cuid())
+  policyId      String
+  policy        Policy        @relation(fields: [policyId], references: [id])
+  requestedById String
+  status        RequestStatus @default(PENDING)
+  quotedPremium Decimal       @db.Decimal(14, 2)
+  ruleVersion   String
+  newPolicyId   String?       @unique
+  createdAt     DateTime      @default(now())
+  decidedAt     DateTime?
+
+  @@index([status])
+}
+
+model Claim {
+  id             String        @id @default(cuid())
+  number         String        @unique
+  policyId       String
+  policy         Policy        @relation(fields: [policyId], references: [id])
+  customerId     String
+  customer       Customer      @relation(fields: [customerId], references: [id])
+  status         ClaimStatus   @default(SUBMITTED)
+  cause          String
+  incidentDate   DateTime      @db.Date
+  description    String
+  claimedAmount  Decimal       @db.Decimal(14, 2)
+  approvedAmount Decimal?      @db.Decimal(14, 2)
+  eligibility    Json?
+  assigneeId     String?
+  assignee       User?         @relation("ClaimAssignee", fields: [assigneeId], references: [id])
+  /// sha256(policy|incident date|cause|amount): duplicate-claim guard
+  dedupeKey      String        @unique
+  version        Int           @default(1)
+  submittedAt    DateTime      @default(now())
+  decidedAt      DateTime?
+  events         ClaimEvent[]
+  documents      Document[]
+  assessments    Assessment[]
+  appeals        Appeal[]
+  settlement     Settlement?
+
+  @@index([status, submittedAt])
+  @@index([customerId])
+  @@index([assigneeId, status])
+  @@index([policyId])
+}
+
+model ClaimEvent {
+  id         String       @id @default(cuid())
+  claimId    String
+  claim      Claim        @relation(fields: [claimId], references: [id])
+  fromStatus ClaimStatus?
+  toStatus   ClaimStatus
+  actorId    String
+  note       String?
+  createdAt  DateTime     @default(now())
+
+  @@index([claimId, createdAt])
+}
+
+model Document {
+  id           String    @id @default(cuid())
+  kind         String
+  claimId      String?
+  claim        Claim?    @relation(fields: [claimId], references: [id])
+  policyId     String?
+  policy       Policy?   @relation(fields: [policyId], references: [id])
+  uploadedById String
+  originalName String
+  storageKey   String    @unique
+  mimeType     String
+  sizeBytes    Int
+  sha256       String
+  verification String    @default("NOT_APPLICABLE")
+  createdAt    DateTime  @default(now())
+  deletedAt    DateTime?
+  retainUntil  DateTime?
+
+  @@index([claimId])
+  @@index([policyId])
+}
+
+model Assessment {
+  id             String   @id @default(cuid())
+  claimId        String
+  claim          Claim    @relation(fields: [claimId], references: [id])
+  officerId      String
+  recommendation String
+  payableAmount  Decimal  @db.Decimal(14, 2)
+  notes          String
+  eligibility    Json
+  createdAt      DateTime @default(now())
+
+  @@index([claimId])
+}
+
+model Appeal {
+  id          String        @id @default(cuid())
+  claimId     String
+  claim       Claim         @relation(fields: [claimId], references: [id])
+  filedById   String
+  reason      String
+  status      RequestStatus @default(PENDING)
+  reviewerId  String?
+  decision    String?
+  createdAt   DateTime      @default(now())
+  decidedAt   DateTime?
+
+  @@index([claimId])
+  @@index([status])
+}
+
+model Settlement {
+  id              String           @id @default(cuid())
+  claimId         String           @unique
+  claim           Claim            @relation(fields: [claimId], references: [id])
+  amount          Decimal          @db.Decimal(14, 2)
+  status          SettlementStatus @default(PENDING)
+  idempotencyKey  String           @unique
+  financeOfficerId String?
+  createdAt       DateTime         @default(now())
+  completedAt     DateTime?
+  payments        Payment[]
+}
+
+model Payment {
+  id           String    @id @default(cuid())
+  settlementId String
+  settlement   Settlement @relation(fields: [settlementId], references: [id])
+  provider     String
+  providerRef  String?   @unique
+  status       String
+  attempts     Int       @default(0)
+  lastError    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([settlementId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  channel   String
+  subject   String
+  body      String
+  status    String   @default("QUEUED")
+  attempts  Int      @default(0)
+  readAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model JobRecord {
+  id        String    @id @default(cuid())
+  queue     String
+  jobKey    String    @unique
+  payload   Json
+  status    JobStatus @default(QUEUED)
+  attempts  Int       @default(0)
+  lastError String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([status])
+}
+
+/// Append-only: UPDATE/DELETE blocked by trigger (see migration)
+model AuditLog {
+  id        BigInt   @id @default(autoincrement())
+  actorId   String?
+  actorRole String?
+  action    String
+  entity    String
+  entityId  String
+  data      Json?
+  requestId String?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+}
+
+model IntegrationEvent {
+  id          String    @id @default(cuid())
+  provider    String
+  eventId     String
+  type        String
+  payload     Json
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([provider, eventId])
+}
+
+model IdempotencyRecord {
+  id           String   @id @default(cuid())
+  scope        String
+  key          String
+  userId       String
+  requestHash  String
+  statusCode   Int
+  responseBody Json
+  createdAt    DateTime @default(now())
+
+  @@unique([scope, userId, key])
+}
