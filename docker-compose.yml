@@ -1,0 +1,110 @@
+name: insurecore
+
+x-api-env: &api-env
+  NODE_ENV: production
+  DATABASE_URL: postgresql://${POSTGRES_USER:-insurecore}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-insurecore}
+  REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379
+  ENGINE_URL: http://engine:8000
+  ENGINE_SERVICE_TOKEN: ${ENGINE_SERVICE_TOKEN:?set ENGINE_SERVICE_TOKEN}
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET}
+  FIELD_ENCRYPTION_KEY: ${FIELD_ENCRYPTION_KEY:?set FIELD_ENCRYPTION_KEY}
+  DOWNLOAD_URL_SECRET: ${DOWNLOAD_URL_SECRET:?set DOWNLOAD_URL_SECRET}
+  PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?set PAYMENT_WEBHOOK_SECRET}
+  CORS_ORIGINS: ${PUBLIC_URL:-http://localhost:8080}
+  PUBLIC_API_URL: http://api:4000
+  STORAGE_DIR: /data/storage
+  OUTBOX_DIR: /data/outbox
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-insurecore}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-insurecore}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"], interval: 5s, timeout: 3s, retries: 20 }
+    restart: unless-stopped
+    deploy: { resources: { limits: { memory: 512m } } }
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set REDIS_PASSWORD}", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    networks: [data]
+    healthcheck: { test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep PONG"], interval: 5s, timeout: 3s, retries: 20 }
+    environment: { REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD}" }
+    restart: unless-stopped
+    deploy: { resources: { limits: { memory: 256m } } }
+
+  engine:
+    build: ./apps/engine
+    environment:
+      ENGINE_SERVICE_TOKEN: ${ENGINE_SERVICE_TOKEN:?set ENGINE_SERVICE_TOKEN}
+      # Read-only role recommended (see docs/SECURITY.md); falls back to the app user locally.
+      ANALYTICS_DATABASE_URL: ${ANALYTICS_DATABASE_URL:-postgresql://insurecore:${POSTGRES_PASSWORD}@postgres:5432/insurecore}
+    depends_on: { postgres: { condition: service_healthy } }
+    networks: [data, app]
+    restart: unless-stopped
+    deploy: { resources: { limits: { memory: 256m } } }
+
+  migrate:
+    build: ./apps/api
+    command: ["node", "prisma/wasm-migrate.mjs", "deploy"]
+    environment: *api-env
+    depends_on: { postgres: { condition: service_healthy } }
+    networks: [data]
+    restart: "no"
+
+  api:
+    build: ./apps/api
+    environment: *api-env
+    volumes: [documents:/data/storage, outbox:/data/outbox]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+      engine: { condition: service_healthy }
+    networks: [data, app]
+    stop_grace_period: 15s
+    restart: unless-stopped
+    deploy: { resources: { limits: { memory: 384m } } }
+
+  worker:
+    build: ./apps/api
+    command: ["node", "dist/worker.js"]
+    environment: *api-env
+    volumes: [documents:/data/storage, outbox:/data/outbox]
+    depends_on: { api: { condition: service_healthy } }
+    networks: [data, app]
+    healthcheck: { disable: true }
+    stop_grace_period: 15s
+    restart: unless-stopped
+    deploy: { resources: { limits: { memory: 256m } } }
+
+  web:
+    build: ./apps/web
+    depends_on: { api: { condition: service_healthy } }
+    networks: [app]
+    restart: unless-stopped
+    deploy: { resources: { limits: { memory: 256m } } }
+
+  nginx:
+    image: nginx:1.27-alpine
+    volumes: ["./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro"]
+    ports: ["${HTTP_PORT:-8080}:80"]
+    depends_on: { web: { condition: service_healthy }, api: { condition: service_healthy } }
+    networks: [app]
+    healthcheck: { test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/health || exit 1"], interval: 15s, timeout: 3s, retries: 5 }
+    restart: unless-stopped
+
+# Postgres/Redis sit on an internal network with no published ports: only app containers reach them.
+networks:
+  data: { internal: true }
+  app: {}
+
+volumes:
+  pgdata: {}
+  redisdata: {}
+  documents: {}
+  outbox: {}
