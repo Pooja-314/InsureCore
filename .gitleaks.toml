@@ -1,0 +1,14 @@
+title = "InsureCore gitleaks config"
+[extend]
+useDefault = true
+# Reviewed false positives: ephemeral CI/test credentials and the documented dev-only demo password.
+[allowlist]
+description = "test fixtures and CI-only values"
+paths = [
+  '''apps/api/vitest\.config\.ts''',
+  '''apps/api/tests/.*''',
+  '''apps/web/tests/.*''',
+  '''apps/api/prisma/seed\.ts''',
+  '''\.github/workflows/.*''',
+  '''.*\.env\.example''',
+]
