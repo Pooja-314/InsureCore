@@ -1,0 +1,5 @@
+insurecore-20261218T190138Z.dump.enc: OK
+restore time: 0s from insurecore-20261218T190138Z.dump.enc
+policies/claims/settlements/audit  source=6/10/4/18  restored=6/10/4/18
+RESTORE DRILL PASSED
+audit immutability trigger present after restore

@@ -1,0 +1,1864 @@
+openapi: 3.1.0
+info:
+  title: InsureCore Business API
+  version: 1.0.0
+  description: 'Express primary business API. All money values are decimal strings. Errors: {error:{code,message,details,requestId}}. Every response carries x-request-id.'
+servers:
+- url: /api/v1
+paths:
+  /health:
+    get:
+      tags:
+      - System
+      summary: GET /health
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /ready:
+    get:
+      tags:
+      - System
+      summary: GET /ready
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /webhooks/payments:
+    post:
+      tags:
+      - Webhooks
+      summary: POST /webhooks/payments
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentWebhook'
+      description: 'SANDBOX provider webhook. Header x-sandbox-signature: t=<unix>,v1=<hex hmac_sha256(secret, t + ''.'' + rawBody)>; 5-minute tolerance; duplicate
+        event ids return {duplicate:true}.'
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      summary: POST /auth/login
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+  /auth/refresh:
+    post:
+      tags:
+      - Auth
+      summary: POST /auth/refresh
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/logout:
+    post:
+      tags:
+      - Auth
+      summary: POST /auth/logout
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/me:
+    get:
+      tags:
+      - Auth
+      summary: GET /auth/me
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+  /auth/sessions:
+    get:
+      tags:
+      - Auth
+      summary: GET /auth/sessions
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+  /auth/sessions/{id}:
+    delete:
+      tags:
+      - Auth
+      summary: DELETE /auth/sessions/{id}
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: &id001
+          type: string
+  /documents/download/{id}:
+    get:
+      tags:
+      - Documents
+      summary: GET /documents/download/{id}
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /products:
+    get:
+      tags:
+      - Products
+      summary: GET /products
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+  /products/{id}:
+    patch:
+      tags:
+      - Products
+      summary: PATCH /products/{id}
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /coverages/{id}:
+    patch:
+      tags:
+      - Coverages
+      summary: PATCH /coverages/{id}
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /products/{id}/rule-versions/{version}/activate:
+    post:
+      tags:
+      - Products
+      summary: POST /products/{id}/rule-versions/{version}/activate
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+      - name: version
+        in: path
+        required: true
+        schema: *id001
+  /customers:
+    get:
+      tags:
+      - Customers
+      summary: GET /customers
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: page
+        in: query
+        schema: &id002
+          type: integer
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          maximum: 100
+      - name: q
+        in: query
+        schema: *id001
+      - name: status
+        in: query
+        schema: *id001
+      - name: sort
+        in: query
+        schema:
+          enum:
+          - asc
+          - desc
+    post:
+      tags:
+      - Customers
+      summary: POST /customers
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+  /customers/{id}:
+    get:
+      tags:
+      - Customers
+      summary: GET /customers/{id}
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /quotes:
+    post:
+      tags:
+      - Quotes
+      summary: POST /quotes
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Quote'
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteCreate'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: ^[\w-]{8,100}$
+    get:
+      tags:
+      - Quotes
+      summary: GET /quotes
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: page
+        in: query
+        schema: *id002
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          maximum: 100
+      - name: q
+        in: query
+        schema: *id001
+      - name: status
+        in: query
+        schema: *id001
+      - name: sort
+        in: query
+        schema:
+          enum:
+          - asc
+          - desc
+  /quotes/{id}:
+    get:
+      tags:
+      - Quotes
+      summary: GET /quotes/{id}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Quote'
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /quotes/{id}/submit:
+    post:
+      tags:
+      - Quotes
+      summary: POST /quotes/{id}/submit
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /quotes/{id}/decision:
+    post:
+      tags:
+      - Quotes
+      summary: POST /quotes/{id}/decision
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /quotes/{id}/issue:
+    post:
+      tags:
+      - Quotes
+      summary: POST /quotes/{id}/issue
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Policy'
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IssuePolicy'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: ^[\w-]{8,100}$
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /policies:
+    get:
+      tags:
+      - Policies
+      summary: GET /policies
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: page
+        in: query
+        schema: *id002
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          maximum: 100
+      - name: q
+        in: query
+        schema: *id001
+      - name: status
+        in: query
+        schema: *id001
+      - name: sort
+        in: query
+        schema:
+          enum:
+          - asc
+          - desc
+  /policies/{id}:
+    get:
+      tags:
+      - Policies
+      summary: GET /policies/{id}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Policy'
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /policies/{id}/endorsements:
+    post:
+      tags:
+      - Policies
+      summary: POST /policies/{id}/endorsements
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EndorsementCreate'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /endorsements:
+    get:
+      tags:
+      - Endorsements
+      summary: GET /endorsements
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: page
+        in: query
+        schema: *id002
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          maximum: 100
+      - name: q
+        in: query
+        schema: *id001
+      - name: status
+        in: query
+        schema: *id001
+      - name: sort
+        in: query
+        schema:
+          enum:
+          - asc
+          - desc
+  /endorsements/{id}/decision:
+    post:
+      tags:
+      - Endorsements
+      summary: POST /endorsements/{id}/decision
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /policies/{id}/renewals:
+    post:
+      tags:
+      - Policies
+      summary: POST /policies/{id}/renewals
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /renewals:
+    get:
+      tags:
+      - Renewals
+      summary: GET /renewals
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: page
+        in: query
+        schema: *id002
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          maximum: 100
+      - name: q
+        in: query
+        schema: *id001
+      - name: status
+        in: query
+        schema: *id001
+      - name: sort
+        in: query
+        schema:
+          enum:
+          - asc
+          - desc
+  /renewals/{id}/decision:
+    post:
+      tags:
+      - Renewals
+      summary: POST /renewals/{id}/decision
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /claims:
+    post:
+      tags:
+      - Claims
+      summary: POST /claims
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Claim'
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimCreate'
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: false
+        schema:
+          type: string
+          pattern: ^[\w-]{8,100}$
+      description: Verifies policy ownership, runs engine eligibility, detects duplicates (409 DUPLICATE_CLAIM via unique dedupe key). Starts in DOCUMENTS_REQUIRED
+        until evidence is uploaded.
+    get:
+      tags:
+      - Claims
+      summary: GET /claims
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: page
+        in: query
+        schema: *id002
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          maximum: 100
+      - name: q
+        in: query
+        schema: *id001
+      - name: status
+        in: query
+        schema: *id001
+      - name: sort
+        in: query
+        schema:
+          enum:
+          - asc
+          - desc
+  /claims/{id}:
+    get:
+      tags:
+      - Claims
+      summary: GET /claims/{id}
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Claim'
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /claims/{id}/assign:
+    post:
+      tags:
+      - Claims
+      summary: POST /claims/{id}/assign
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /claims/{id}/request-documents:
+    post:
+      tags:
+      - Claims
+      summary: POST /claims/{id}/request-documents
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /claims/{id}/assessment:
+    post:
+      tags:
+      - Claims
+      summary: POST /claims/{id}/assessment
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Assessment'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /claims/{id}/decision:
+    post:
+      tags:
+      - Claims
+      summary: POST /claims/{id}/decision
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Claim'
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimDecision'
+      description: Row-locked state transition. Approval requires an eligible assessment and amount <= payable; creates exactly one settlement (UNIQUE claimId). Concurrent
+        duplicates get 409 INVALID_TRANSITION.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /claims/{id}/appeals:
+    post:
+      tags:
+      - Claims
+      summary: POST /claims/{id}/appeals
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Appeal'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /appeals:
+    get:
+      tags:
+      - Appeals
+      summary: GET /appeals
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: page
+        in: query
+        schema: *id002
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          maximum: 100
+      - name: q
+        in: query
+        schema: *id001
+      - name: status
+        in: query
+        schema: *id001
+      - name: sort
+        in: query
+        schema:
+          enum:
+          - asc
+          - desc
+  /appeals/{id}/decision:
+    post:
+      tags:
+      - Appeals
+      summary: POST /appeals/{id}/decision
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppealDecision'
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /claims/{id}/close:
+    post:
+      tags:
+      - Claims
+      summary: POST /claims/{id}/close
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /claims/{id}/documents:
+    post:
+      tags:
+      - Claims
+      summary: POST /claims/{id}/documents
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /policies/{id}/documents:
+    post:
+      tags:
+      - Policies
+      summary: POST /policies/{id}/documents
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /documents/{id}/url:
+    get:
+      tags:
+      - Documents
+      summary: GET /documents/{id}/url
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      description: Authorizes against the parent claim/policy scope, then returns a 5-minute HMAC-signed download URL. Denials return 404 and are audited.
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /documents/{id}:
+    delete:
+      tags:
+      - Documents
+      summary: DELETE /documents/{id}
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /settlements:
+    get:
+      tags:
+      - Settlements
+      summary: GET /settlements
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: page
+        in: query
+        schema: *id002
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          maximum: 100
+      - name: q
+        in: query
+        schema: *id001
+      - name: status
+        in: query
+        schema: *id001
+      - name: sort
+        in: query
+        schema:
+          enum:
+          - asc
+          - desc
+  /settlements/{id}/process:
+    post:
+      tags:
+      - Settlements
+      summary: POST /settlements/{id}/process
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Settlement'
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^[\w-]{8,100}$
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+      description: Idempotency-Key REQUIRED. Locks settlement row; PENDING|FAILED -> PROCESSING; payout runs in the worker and is keyed by settlement.idempotencyKey
+        at the provider. 202 Accepted.
+  /finance/reconciliation:
+    get:
+      tags:
+      - Finance
+      summary: GET /finance/reconciliation
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+  /finance/report:
+    get:
+      tags:
+      - Finance
+      summary: GET /finance/report
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+  /notifications:
+    get:
+      tags:
+      - Notifications
+      summary: GET /notifications
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: page
+        in: query
+        schema: *id002
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          maximum: 100
+      - name: q
+        in: query
+        schema: *id001
+      - name: status
+        in: query
+        schema: *id001
+      - name: sort
+        in: query
+        schema:
+          enum:
+          - asc
+          - desc
+  /notifications/{id}/read:
+    post:
+      tags:
+      - Notifications
+      summary: POST /notifications/{id}/read
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /analytics/{kind}:
+    get:
+      tags:
+      - Analytics
+      summary: GET /analytics/{kind}
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema: *id001
+  /dashboard:
+    get:
+      tags:
+      - Dashboard
+      summary: GET /dashboard
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+  /admin/users:
+    get:
+      tags:
+      - Admin
+      summary: GET /admin/users
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: page
+        in: query
+        schema: *id002
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          maximum: 100
+      - name: q
+        in: query
+        schema: *id001
+      - name: status
+        in: query
+        schema: *id001
+      - name: sort
+        in: query
+        schema:
+          enum:
+          - asc
+          - desc
+    post:
+      tags:
+      - Admin
+      summary: POST /admin/users
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+  /admin/users/{id}:
+    patch:
+      tags:
+      - Admin
+      summary: PATCH /admin/users/{id}
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+  /admin/roles:
+    get:
+      tags:
+      - Admin
+      summary: GET /admin/roles
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+  /admin/roles/{name}/permissions:
+    put:
+      tags:
+      - Admin
+      summary: PUT /admin/roles/{name}/permissions
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: name
+        in: path
+        required: true
+        schema: *id001
+  /admin/audit:
+    get:
+      tags:
+      - Admin
+      summary: GET /admin/audit
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: page
+        in: query
+        schema: *id002
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          maximum: 100
+      - name: q
+        in: query
+        schema: *id001
+      - name: status
+        in: query
+        schema: *id001
+      - name: sort
+        in: query
+        schema:
+          enum:
+          - asc
+          - desc
+  /admin/jobs:
+    get:
+      tags:
+      - Admin
+      summary: GET /admin/jobs
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: page
+        in: query
+        schema: *id002
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          maximum: 100
+      - name: q
+        in: query
+        schema: *id001
+      - name: status
+        in: query
+        schema: *id001
+      - name: sort
+        in: query
+        schema:
+          enum:
+          - asc
+          - desc
+  /admin/jobs/{id}/retry:
+    post:
+      tags:
+      - Admin
+      summary: POST /admin/jobs/{id}/retry
+      responses:
+        '200':
+          description: OK
+        4XX:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      security:
+      - bearer: []
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema: *id001
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: *id001
+            message: *id001
+            details: {}
+            requestId: *id001
+    Login:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password: *id001
+      required:
+      - email
+      - password
+    QuoteCreate:
+      type: object
+      properties:
+        customerId:
+          type: string
+          description: required for agents; policyholders quote for themselves
+        productCode:
+          enum:
+          - MOTOR
+          - HEALTH
+          - HOME
+          - TRAVEL
+        sumInsured:
+          type: number
+          exclusiveMinimum: 0
+        deductible:
+          type: number
+          minimum: 0
+        assetAge: *id002
+        priorClaims: *id002
+        termDays:
+          type: integer
+          minimum: 1
+          maximum: 366
+      required:
+      - productCode
+      - sumInsured
+      - deductible
+    Quote:
+      type: object
+      properties:
+        id: *id001
+        number: *id001
+        status:
+          enum:
+          - DRAFT
+          - SUBMITTED
+          - APPROVED
+          - REJECTED
+          - ISSUED
+          - EXPIRED
+        ruleVersion: *id001
+        netPremium: &id003
+          type: string
+          pattern: ^\d+(\.\d{1,2})?$
+          description: Decimal as string (never float)
+        tax: *id003
+        grossPremium: *id003
+        breakdown:
+          type: array
+          items:
+            type: object
+            properties:
+              step: *id001
+              detail: *id001
+              amount: *id003
+        inputs:
+          type: object
+    Decision:
+      type: object
+      properties:
+        decision:
+          enum:
+          - APPROVED
+          - REJECTED
+        note:
+          type: string
+          minLength: 3
+      required:
+      - decision
+      - note
+    IssuePolicy:
+      type: object
+      properties:
+        effectiveDate: &id004
+          type: string
+          format: date
+        insuredParties:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            properties:
+              fullName: *id001
+              relationship: *id001
+              dateOfBirth: *id004
+    Policy:
+      type: object
+      properties:
+        id: *id001
+        number: *id001
+        status:
+          enum:
+          - ACTIVE
+          - EXPIRED
+          - CANCELLED
+          - LAPSED
+        effectiveDate: *id004
+        expiryDate: *id004
+        sumInsured: *id003
+        deductible: *id003
+        premium: *id003
+        ruleVersion: *id001
+        exclusions:
+          type: array
+          items: *id001
+        version: *id002
+    EndorsementCreate:
+      oneOf:
+      - type: object
+        properties:
+          type:
+            const: SUM_INSURED_CHANGE
+          changes:
+            type: object
+            properties:
+              sumInsured:
+                type: number
+      - type: object
+        properties:
+          type:
+            const: ADD_INSURED
+          changes:
+            type: object
+            properties:
+              fullName: *id001
+              relationship: *id001
+              dateOfBirth: *id004
+      - type: object
+        properties:
+          type:
+            const: CONTACT_CHANGE
+          changes:
+            type: object
+            properties:
+              phone: *id001
+    ClaimCreate:
+      type: object
+      properties:
+        policyId: *id001
+        incidentDate: *id004
+        cause:
+          type: string
+          pattern: ^[A-Z_]{3,40}$
+        description:
+          type: string
+          minLength: 10
+        claimedAmount:
+          type: number
+          exclusiveMinimum: 0
+      required:
+      - policyId
+      - incidentDate
+      - cause
+      - description
+      - claimedAmount
+    Eligibility:
+      type: object
+      properties:
+        eligible:
+          type: boolean
+        reasons:
+          type: array
+          items: *id001
+        payable_amount: *id003
+        remaining_limit: *id003
+        rule_version: *id001
+    Claim:
+      type: object
+      properties:
+        id: *id001
+        number: *id001
+        status:
+          enum:
+          - DRAFT
+          - SUBMITTED
+          - DOCUMENTS_REQUIRED
+          - UNDER_REVIEW
+          - ASSESSMENT_IN_PROGRESS
+          - APPROVED
+          - REJECTED
+          - APPEALED
+          - SETTLEMENT_PENDING
+          - SETTLEMENT_PROCESSING
+          - SETTLED
+          - CLOSED
+        claimedAmount: *id003
+        approvedAmount: *id003
+        eligibility:
+          $ref: '#/components/schemas/Eligibility'
+        version: *id002
+    Assessment:
+      type: object
+      properties:
+        recommendation:
+          enum:
+          - APPROVE
+          - REJECT
+        notes:
+          type: string
+          minLength: 10
+      required:
+      - recommendation
+      - notes
+    ClaimDecision:
+      type: object
+      properties:
+        decision:
+          enum:
+          - APPROVED
+          - REJECTED
+        reason:
+          type: string
+          minLength: 5
+        approvedAmount:
+          type: number
+          description: <= engine payable amount
+      required:
+      - decision
+      - reason
+    Appeal:
+      type: object
+      properties:
+        reason:
+          type: string
+          minLength: 20
+      required:
+      - reason
+    AppealDecision:
+      type: object
+      properties:
+        decision:
+          enum:
+          - UPHELD
+          - DISMISSED
+        note: *id001
+      required:
+      - decision
+      - note
+    Settlement:
+      type: object
+      properties:
+        id: *id001
+        claimId: *id001
+        amount: *id003
+        status:
+          enum:
+          - PENDING
+          - PROCESSING
+          - COMPLETED
+          - FAILED
+        idempotencyKey: *id001
+    PaymentWebhook:
+      type: object
+      properties:
+        id: *id001
+        type:
+          enum:
+          - payment.succeeded
+          - payment.failed
+        data:
+          type: object
+          properties:
+            idempotencyKey: *id001
+            providerRef: *id001
+      required:
+      - id
+      - type
+      - data
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT (15 min)

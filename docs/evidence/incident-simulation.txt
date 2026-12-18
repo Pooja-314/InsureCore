@@ -1,0 +1,16 @@
+Scenario A — duplicate settlement (10 concurrent payout requests, distinct keys)
+  PASS  accepted=1, rejected=9 (ALREADY_PROCESSING)
+  PASS  at most one succeeded payment row
+  PASS  exactly one settlement per claim (UNIQUE claimId)
+Scenario B — incorrect premium (stored premium tampered in DB)
+  PASS  reproduction detects mismatch: stored 23213.60 vs engine(2026.1) 24213.60
+  PASS  remediated from the original inputs + rule version
+Scenario C — missing claim evidence
+  PASS  assigning a claim without evidence is blocked (INVALID_TRANSITION)
+Scenario D — unauthorized document access
+  PASS  other customer gets 404 (no existence leak)
+  PASS  denied attempt written to audit trail
+  PASS  forged signed URL rejected
+Scenario E — failed claim workflow (payment declined by provider)
+  PASS  settlement stays FAILED (never COMPLETED on decline)
+  PASS  claim rolled back to SETTLEMENT_PENDING for controlled retry
