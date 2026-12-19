@@ -19,7 +19,9 @@ describe("document security", () => {
     const ok = await api().get(url);
     expect(ok.status).toBe(200);
     expect(ok.headers["content-disposition"]).toMatch(/attachment/);
-    expect((await api().get(url.replace(/sig=./, "sig=0"))).status).toBe(403);
+    // Flip the first hex digit to a guaranteed-different one (a fixed "0" was a no-op 1 in 16 runs).
+    const tampered = url.replace(/sig=(.)/, (_m, c: string) => `sig=${c === "0" ? "1" : "0"}`);
+    expect((await api().get(tampered)).status).toBe(403);
     expect((await api().get(url.replace(/exp=\d+/, "exp=1000"))).status).toBe(403);
   });
 
