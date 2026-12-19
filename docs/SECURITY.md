@@ -19,7 +19,7 @@
 | XSS | React escaping; API CSP `default-src 'none'`; `nosniff`, `X-Frame-Options DENY`, HSTS at Nginx |
 | Webhooks | HMAC-SHA256 over `t.rawBody`, 5-min tolerance, timing-safe compare, event-id dedupe |
 | Service auth | engine requires `x-service-token`; engine DB access is read-only transactions (use a read-only DB role in production) |
-| Secrets | never committed; `.env.example` only; production boot refuses placeholder secrets; gitleaks in CI with a reviewed allowlist |
+| Secrets | never committed; `.env.example` only; production boot refuses placeholder secrets; gitleaks CLI (pinned 8.24.3, checksum-verified) scans the **full git history** on every push/PR and fails on any finding or partial scan; the only exception is the public dev/CI placeholder encryption key, which production refuses to boot with |
 | Dependencies | `npm audit` (api, web) and `pip-audit` (engine) in CI; Dependabot weekly. Current result: **0 known vulnerabilities** (see `docs/evidence/`) |
 | Audit trail | append-only `AuditLog` (DB trigger) with actor, role, request id, IP |
 | Errors | `{error:{code,message,requestId}}`; stack traces never leave the server |

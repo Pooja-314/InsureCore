@@ -23,3 +23,7 @@ Security scans (`docs/evidence/`): `npm audit --omit=dev` api **0 vulnerabilitie
 * **Docker image builds / `docker compose up`**: Docker Hub was unreachable from the build sandbox (registry blocked by network policy). `docker compose config` validated; images build in the CI `docker` job on GitHub.
 * **GitHub Actions**: the workflows are committed but have not run yet; they run on the first push.
 * **Public tunnel**: not started from the sandbox; procedure in DEPLOYMENT.md.
+
+## CI remediation run (19 Dec 2026)
+* First GitHub run on main (50437594221): engine, API, web, E2E, Docker build ✅; Secret scan ❌ (gitleaks-action built `root^..head`; root commit has no parent → "partial scan, 0 bytes").
+* Local after fixes: API 46/46 on 3 consecutive runs (flaky signed-URL test fixed), engine 19/19, web 9/9, eslint/tsc/ruff/next lint clean; gitleaks full history (20 commits) no leaks, with a negative control (planted token) correctly failing; npm audit api/web 0, pip-audit 0.
