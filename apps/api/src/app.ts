@@ -21,7 +21,7 @@ import { misc } from "./modules/misc.js";
 
 export function createApp() {
   const app = express();
-  app.set("trust proxy", 1);
+  app.set("trust proxy", config.TRUST_PROXY); // hops of trusted proxies in front of the API
   app.disable("x-powered-by");
   app.use((req, res, next) => {
     const incoming = req.header("x-request-id");

@@ -19,6 +19,11 @@ const Env = z.object({
   OUTBOX_DIR: z.string().default("./outbox"),
   PUBLIC_API_URL: z.string().default("http://localhost:4000"),
   QUEUE_INLINE: z.enum(["true", "false"]).default("false"),
+  // Render free web services have an ephemeral disk: keep document bytes in Postgres there.
+  STORAGE_DRIVER: z.enum(["fs", "postgres"]).default("fs"),
+  // Run the BullMQ worker inside the API process (Render free tier has no background workers).
+  RUN_WORKER: z.enum(["true", "false"]).default("false"),
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
 });
 
 const parsed = Env.safeParse(process.env);

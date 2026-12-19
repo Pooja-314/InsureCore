@@ -1,0 +1,90 @@
+# Render Blueprint — free plan only, REUSES existing data stores (no `databases:` block, no keyvalue service
+# defined here, so nothing new is provisioned):
+#   Postgres  : insurecore-db     (Free)
+#   Key Value : insurecore-redis  (Free, noeviction, non-persistent)
+# Free web services can reach the data stores over the private network, but can't RECEIVE private traffic,
+# so web→api and api→engine use public HTTPS URLs. No persistent disks, no paid workers, no pre-deploy.
+# Heap caps live in startCommand (NODE_OPTIONS would also cap the build, and `next build` OOMs at 256 MB).
+# If Render assigns a suffixed hostname (name taken), update the three *.onrender.com URLs below.
+
+services:
+  - type: web
+    name: insurecore-engine
+    runtime: python
+    plan: free
+    rootDir: apps/engine
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --timeout-graceful-shutdown 10
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.5
+      - key: ENGINE_SERVICE_TOKEN
+        generateValue: true
+      - key: DATABASE_URL           # analytics reads in READ ONLY transactions
+        fromDatabase: { name: insurecore-db, property: connectionString }
+
+  - type: web
+    name: insurecore-api
+    runtime: node
+    plan: free
+    rootDir: apps/api
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build  # NODE_ENV=production would skip devDeps
+    # Free plan has no pre-deploy hook: migrate on boot (idempotent), seed demo data only if empty.
+    startCommand: node prisma/wasm-migrate.mjs deploy && (npx tsx prisma/seed.ts --if-empty || echo "demo seed skipped") && node --max-old-space-size=320 dist/server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase: { name: insurecore-db, property: connectionString }
+      - key: REDIS_URL
+        fromService: { type: keyvalue, name: insurecore-redis, property: connectionString }
+      - key: ENGINE_URL
+        value: https://insurecore-engine.onrender.com
+      - key: ENGINE_SERVICE_TOKEN
+        fromService: { type: web, name: insurecore-engine, envVarKey: ENGINE_SERVICE_TOKEN }
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: DOWNLOAD_URL_SECRET
+        generateValue: true
+      - key: PAYMENT_WEBHOOK_SECRET
+        generateValue: true
+      - key: FIELD_ENCRYPTION_KEY  # must be 64 hex chars: set once in the dashboard with `openssl rand -hex 32`
+        sync: false
+      - key: RUN_WORKER
+        value: "true"
+      - key: STORAGE_DRIVER        # ephemeral disk: documents live in Postgres
+        value: postgres
+      - key: OUTBOX_DIR            # sandbox email/SMS log; ephemeral by design
+        value: /tmp/outbox
+      - key: TRUST_PROXY           # Render LB → web (Next proxy) → Render LB → api
+        value: "3"
+      - key: PUBLIC_API_URL
+        value: https://insurecore-api.onrender.com
+      - key: CORS_ORIGINS
+        value: https://insurecore-web.onrender.com
+      - key: ALLOW_DEMO_SEED       # public demo uses the documented synthetic accounts
+        value: "true"
+
+  - type: web
+    name: insurecore-web
+    runtime: node
+    plan: free
+    rootDir: apps/web
+    # API_INTERNAL_URL is read at build time by next.config rewrites (same-origin /api keeps the refresh cookie first-party).
+    buildCommand: npm ci && npm run build && cp -r .next/static .next/standalone/.next/static
+    startCommand: HOSTNAME=0.0.0.0 node --max-old-space-size=256 .next/standalone/server.js
+    healthCheckPath: /login
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      - key: API_INTERNAL_URL
+        value: https://insurecore-api.onrender.com

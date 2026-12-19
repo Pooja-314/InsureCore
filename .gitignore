@@ -26,3 +26,4 @@ backups/
 *.gpg
 .DS_Store
 submission/build/
+*.rdb

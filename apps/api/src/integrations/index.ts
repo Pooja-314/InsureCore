@@ -13,6 +13,7 @@ import { config } from "../config.js";
 import { hmac, safeEqual } from "../lib/crypto.js";
 import { AppError } from "../lib/http.js";
 import { logger } from "../lib/logger.js";
+import { prisma } from "../lib/prisma.js";
 
 export class RetryableError extends Error {}
 
@@ -53,14 +54,27 @@ export async function engineCall<T>(pathname: string, body?: object): Promise<T>
 }
 
 // ---------- Private object storage ----------
+const pg = () => config.STORAGE_DRIVER === "postgres";
 export const storage = {
   async put(key: string, data: Buffer) {
+    if (pg()) {
+      const bytes = new Uint8Array(data); // copy into a plain ArrayBuffer for Prisma Bytes
+      return void (await prisma.storedObject.upsert({ where: { key }, update: { data: bytes }, create: { key, data: bytes } }));
+    }
     const p = path.join(config.STORAGE_DIR, key);
     await fs.mkdir(path.dirname(p), { recursive: true });
     await fs.writeFile(p, data, { mode: 0o600 });
   },
-  get: (key: string) => fs.readFile(path.join(config.STORAGE_DIR, key)),
-  remove: (key: string) => fs.rm(path.join(config.STORAGE_DIR, key), { force: true }),
+  async get(key: string): Promise<Buffer> {
+    if (!pg()) return fs.readFile(path.join(config.STORAGE_DIR, key));
+    const o = await prisma.storedObject.findUnique({ where: { key } });
+    if (!o) throw new Error(`object ${key} missing`);
+    return Buffer.from(o.data);
+  },
+  async remove(key: string) {
+    if (pg()) return void (await prisma.storedObject.deleteMany({ where: { key } }));
+    await fs.rm(path.join(config.STORAGE_DIR, key), { force: true });
+  },
   signUrl(docId: string, ttlSec = 300) {
     const exp = Math.floor(Date.now() / 1000) + ttlSec;
     return `/api/v1/documents/download/${docId}?exp=${exp}&sig=${hmac(config.DOWNLOAD_URL_SECRET, `${docId}.${exp}`)}`;

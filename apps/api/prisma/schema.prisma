@@ -485,3 +485,10 @@ model IdempotencyRecord {
 
   @@unique([scope, userId, key])
 }
+
+/// Document bytes when STORAGE_DRIVER=postgres (hosts without a persistent disk)
+model StoredObject {
+  key       String   @id
+  data      Bytes
+  createdAt DateTime @default(now())
+}

@@ -70,3 +70,32 @@ Quick Tunnels are documented by Cloudflare as testing/development only, with no 
 | test | `vitest.config.ts` env (separate `insurecore_test` DB, inline queue, isolated storage dirs) |
 | CI | GitHub Actions service containers, ephemeral secrets |
 | staging/production-like | `docker compose` with a `.env` per host; release images tagged on GHCR; `staging` and `production` GitHub environments (approval gate) |
+
+## Render (free plan, reusing existing data stores)
+`render.yaml` defines three free web services and **no** databases/Key Value, so it provisions nothing new. It links to the existing `insurecore-db` (`fromDatabase`) and `insurecore-redis` (`fromService type: keyvalue`).
+
+| Constraint (Render free) | How InsureCore handles it |
+|---|---|
+| No background workers | BullMQ worker runs in the API process (`RUN_WORKER=true`) |
+| No pre-deploy command | start command runs `wasm-migrate deploy` (idempotent), then `seed --if-empty`, then the server |
+| Ephemeral filesystem, no disks | `STORAGE_DRIVER=postgres`: document bytes in `StoredObject` (bytea); sandbox outbox in `/tmp` (disposable) |
+| Free services can't receive private traffic | web→api and api→engine use public HTTPS; Postgres/Redis use internal URLs |
+| Key Value non-persistent | Postgres `JobRecord` is the source of truth. Enqueue never blocks more than 3 s; a reconciler re-dispatches stale QUEUED/RUNNING jobs every 60 s and re-creates the expiry scheduler. Handlers are idempotent |
+| 512 MB RAM | heap caps in start commands (api 320 MB, web 256 MB); not in `NODE_OPTIONS`, which also caps the build |
+
+### One-time setup
+1. Dashboard → **New → Blueprint** → select `Pooja-314/InsureCore`.
+2. Set `FIELD_ENCRYPTION_KEY` on `insurecore-api` to the output of `openssl rand -hex 32`. Other secrets are generated (`generateValue`), and the engine token is shared via `envVarKey`.
+3. If Render assigns suffixed hostnames, update the three `*.onrender.com` URLs in `render.yaml`.
+
+### Verified locally with the exact Render commands (19 Dec 2026)
+* Fresh DB: both migrations applied, demo seed ran, worker started in-process, `/ready` all green. A second boot skips the seed.
+* Upload/download through Postgres storage. Payout completed via the in-process worker.
+* Redis killed: payout request returned 202 in 3.0 s (no hang), `/ready` = not_ready. Redis restored and wiped: a lost payout job (Postgres-only) was recovered by the reconciler in about 40 s, with exactly one succeeded payment, and the scheduler was recreated.
+* Playwright E2E 10/10 through the standalone web build proxying to the API.
+* Peak RSS: api+worker 250 MB, web 127 MB, engine 51 MB.
+
+### Not verified (requires the Render account)
+The actual Blueprint sync and deploy; `fromDatabase` resolving to the pre-existing DB (if sync fails, set `DATABASE_URL` with `sync: false` and paste the Internal URL); `TRUST_PROXY=3` hop count behind Render's load balancer (affects only rate-limit IP keys).
+
+Free-tier caveats: services sleep after 15 idle minutes (about 1 min cold start, and jobs wait while the API sleeps); 750 instance-hours/month shared by the 3 services; free Postgres has no backups and Render may expire it; demo accounts are public by design (`ALLOW_DEMO_SEED=true`).

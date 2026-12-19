@@ -4,14 +4,14 @@
  * Re-runnable: wipes business tables first (never run against production).
  */
 import bcrypt from "bcryptjs";
-import fs from "node:fs/promises";
-import path from "node:path";
 import { config } from "../src/config.js";
 import { encryptField, sha256 } from "../src/lib/crypto.js";
 import { prisma } from "../src/lib/prisma.js";
-import { engineCall } from "../src/integrations/index.js";
+import { engineCall, storage } from "../src/integrations/index.js";
 
-if (config.NODE_ENV === "production") throw new Error("Refusing to seed production");
+// Production refuses unless the operator explicitly opts in for a public demo (ALLOW_DEMO_SEED=true).
+if (config.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "true") throw new Error("Refusing to seed production");
+const IF_EMPTY = process.argv.includes("--if-empty"); // boot-time mode: never wipe an existing dataset
 export const DEMO_PASSWORD = "InsureCore@2026";
 
 const PERMS: Record<string, string[]> = {
@@ -33,9 +33,16 @@ const num = (p: string) => `${p}-2026-${++seq}`;
 const pdf = (title: string) => Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 144]/Contents 4 0 R/Resources<</Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>>>>>endobj 4 0 obj<</Length 60>>stream\nBT /F1 12 Tf 20 70 Td (SYNTHETIC: ${title.replace(/[()]/g, "")}) Tj ET\nendstream endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n${" ".repeat(1024)}`);
 
 async function main() {
+  if (IF_EMPTY && (await prisma.user.count()) > 0) return console.log("Seed skipped: database already has data");
+  // Free-tier engine may be cold (~1 min spin-up): wait before the first rating call.
+  for (let i = 0; i < 24; i++) {
+    if (await fetch(`${config.ENGINE_URL}/health`, { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false)) break;
+    if (i === 23) throw new Error("engine unreachable; seed aborted before any change");
+    await new Promise((r) => setTimeout(r, 5000));
+  }
   // Wipe (audit trigger must be bypassed for reseed only).
   await prisma.$executeRawUnsafe(`ALTER TABLE "AuditLog" DISABLE TRIGGER audit_log_no_mutation`);
-  const tables = ["AuditLog", "IdempotencyRecord", "IntegrationEvent", "JobRecord", "Notification", "Payment", "Settlement", "Appeal", "Assessment", "Document", "ClaimEvent", "Claim",
+  const tables = ["StoredObject", "AuditLog", "IdempotencyRecord", "IntegrationEvent", "JobRecord", "Notification", "Payment", "Settlement", "Appeal", "Assessment", "Document", "ClaimEvent", "Claim",
     "Renewal", "Endorsement", "InsuredParty", "Policy", "Quote", "RatingRuleVersion", "Coverage", "Product", "Customer", "RefreshToken", "User", "RolePermission", "Permission", "Role"];
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t}"`).join(",")} RESTART IDENTITY CASCADE`);
   await prisma.$executeRawUnsafe(`ALTER TABLE "AuditLog" ENABLE TRIGGER audit_log_no_mutation`);
@@ -120,7 +127,6 @@ async function main() {
   await prisma.renewal.create({ data: { policyId: pHealth.id, requestedById: ph1.id, quotedPremium: "29500.00", ruleVersion: "2026.1" } });
 
   // Claims in every workflow state, with real engine eligibility
-  await fs.mkdir(config.STORAGE_DIR, { recursive: true });
   async function claim(p: typeof pMotor, custId: string, userId: string, cause: string, amount: string, incident: Date, path_: string[], opts: { assignee?: string; docs?: number; approved?: string } = {}) {
     const el = await engineCall<{ eligible: boolean; payable_amount: string; reasons: string[] }>("/api/v1/eligibility/claim", { product: (await prisma.product.findUniqueOrThrow({ where: { id: p.productId } })).code,
       rule_version: p.ruleVersion, policy_status: p.status, effective_date: iso(p.effectiveDate), expiry_date: iso(p.expiryDate), incident_date: iso(incident), claim_amount: amount,
@@ -136,8 +142,7 @@ async function main() {
     for (let i = 0; i < (opts.docs ?? 0); i++) {
       const key = `seed/${c.id}-${i}.pdf`;
       const buf = pdf(`${c.number} evidence ${i + 1}`);
-      await fs.mkdir(path.join(config.STORAGE_DIR, "seed"), { recursive: true });
-      await fs.writeFile(path.join(config.STORAGE_DIR, key), buf);
+      await storage.put(key, buf);
       await prisma.document.create({ data: { kind: "CLAIM_EVIDENCE", claimId: c.id, uploadedById: userId, originalName: `evidence-${i + 1}.pdf`, storageKey: key, mimeType: "application/pdf", sizeBytes: buf.length, sha256: sha256(buf) } });
     }
     if (path_.includes("ASSESSMENT_IN_PROGRESS")) await prisma.assessment.create({ data: { claimId: c.id, officerId: opts.assignee!, recommendation: el.eligible ? "APPROVE" : "REJECT", notes: "Evidence reviewed against policy schedule and exclusions.", eligibility: el, payableAmount: el.payable_amount } });
