@@ -22,7 +22,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@prisma/driver-adapter-utils": "^7.10.1",
-    "@prisma/schema-engine-wasm": "^8.1.0-1.d1b3f377ca835d73fd50954a5e22128b9ebdd6b8",
+    "@prisma/schema-engine-wasm": "^8.1.0-2.59be4fda12412a79eeb9c2ae727b6aa723593323",
     "bcryptjs": "^3.0.3",
     "bullmq": "^6.7.16",
     "cookie-parser": "^1.4.7",
