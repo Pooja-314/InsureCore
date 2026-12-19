@@ -20,7 +20,7 @@ jobs:
       - run: ruff check app tests
       - run: pytest -q --cov=app --cov-report=term --cov-report=xml --cov-fail-under=80
       - run: pip-audit -r requirements.txt
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: engine-coverage, path: apps/engine/coverage.xml }
 
   api:
@@ -117,7 +117,7 @@ jobs:
       - working-directory: apps/web
         run: npx playwright test
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with: { name: e2e-traces, path: "apps/web/test-results\n/tmp/*.log" }
 
   docker:
@@ -176,7 +176,7 @@ jobs:
           ./gitleaks git --redact --verbose --exit-code 1 --report-format sarif --report-path gitleaks.sarif . 2>&1 | tee gitleaks.log
           ! grep -qiE "partial scan|failed to scan" gitleaks.log
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with: { name: gitleaks-sarif, path: "gitleaks.sarif\ngitleaks.log", if-no-files-found: warn }
       # Dependabot PRs get a read-only token, so code-scanning upload is skipped there (the scan itself still gates).
       - if: always() && github.actor != 'dependabot[bot]' && hashFiles('gitleaks.sarif') != ''
