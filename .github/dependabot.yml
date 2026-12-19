@@ -1,6 +1,23 @@
 version: 2
+# Groups keep peer-dependent packages in ONE PR (separate bumps broke `npm ci` / React version checks).
 updates:
-  - { package-ecosystem: npm, directory: /apps/api, schedule: { interval: weekly } }
-  - { package-ecosystem: npm, directory: /apps/web, schedule: { interval: weekly } }
-  - { package-ecosystem: pip, directory: /apps/engine, schedule: { interval: weekly } }
-  - { package-ecosystem: github-actions, directory: /, schedule: { interval: weekly } }
+  - package-ecosystem: npm
+    directory: /apps/api
+    schedule: { interval: weekly }
+    groups:
+      vitest: { patterns: ["vitest", "@vitest/*"] }
+      eslint: { patterns: ["eslint", "@eslint/*", "typescript-eslint"] }
+      prisma: { patterns: ["prisma", "@prisma/*"] }
+  - package-ecosystem: npm
+    directory: /apps/web
+    schedule: { interval: weekly }
+    groups:
+      react: { patterns: ["react", "react-dom", "@types/react", "@types/react-dom"] }
+      test-tooling: { patterns: ["vitest", "@vitest/*", "@vitejs/plugin-react", "jsdom", "@testing-library/*"] }
+      eslint: { patterns: ["eslint", "eslint-config-next", "@eslint/*"] }
+  - package-ecosystem: pip
+    directory: /apps/engine
+    schedule: { interval: weekly }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }

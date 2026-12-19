@@ -8,6 +8,8 @@ jobs:
   traceability:
     name: Issue traceability
     runs-on: ubuntu-latest
+    # Automated dependency PRs have no issue; they are traced by Dependabot metadata and reviewed in docs/DEPENDENCY_REVIEW.md.
+    if: github.actor != 'dependabot[bot]'
     steps:
       - name: PR must reference an issue (Closes #123 / Refs #123)
         env: { BODY: "${{ github.event.pull_request.body }}", TITLE: "${{ github.event.pull_request.title }}" }
