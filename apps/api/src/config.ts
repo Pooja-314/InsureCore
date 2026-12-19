@@ -28,7 +28,7 @@ if (!parsed.success) {
 }
 export const config = parsed.data;
 // Refuse to boot production with placeholder secrets copied from .env.example.
-const weak = [config.JWT_ACCESS_SECRET, config.DOWNLOAD_URL_SECRET, config.PAYMENT_WEBHOOK_SECRET].some((s) => s.includes("change-me")) || /^0+$/.test(config.FIELD_ENCRYPTION_KEY);
+const weak = [config.JWT_ACCESS_SECRET, config.DOWNLOAD_URL_SECRET, config.PAYMENT_WEBHOOK_SECRET].some((s) => s.includes("change-me")) || /^0+$/.test(config.FIELD_ENCRYPTION_KEY) || config.FIELD_ENCRYPTION_KEY === "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 if (config.NODE_ENV === "production" && weak) {
   console.error("Refusing to start: placeholder secrets detected. Generate real ones (openssl rand -hex 32).");
   process.exit(1);

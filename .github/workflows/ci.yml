@@ -125,15 +125,60 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: cp .env.example .env && sed -i 's/change-me/ci-only-value-0123456789abcdefgh/' .env
+      - name: Generate ephemeral secrets (production guard rejects placeholders)
+        run: |
+          cp .env.example .env
+          for k in POSTGRES_PASSWORD REDIS_PASSWORD ENGINE_SERVICE_TOKEN JWT_ACCESS_SECRET DOWNLOAD_URL_SECRET PAYMENT_WEBHOOK_SECRET; do
+            sed -i "s|^$k=.*|$k=$(openssl rand -hex 24)|" .env
+          done
+          sed -i "s|^FIELD_ENCRYPTION_KEY=.*|FIELD_ENCRYPTION_KEY=$(openssl rand -hex 32)|" .env
       - run: docker compose config -q
       - run: docker compose build
+      - name: Start stack and verify runtime health
+        run: |
+          docker compose up -d
+          for i in $(seq 1 60); do
+            if curl -fsS localhost:8080/ready; then echo; break; fi
+            [ "$i" = 60 ] && { echo "stack not ready"; exit 1; }; sleep 5
+          done
+          test "$(docker compose ps -a migrate --format '{{.ExitCode}}')" = "0"
+          curl -fsS -o /dev/null localhost:8080/login
+          docker compose run --rm -e NODE_ENV=development api npx tsx prisma/seed.ts
+          curl -fsS -X POST localhost:8080/api/v1/auth/login -H 'content-type: application/json' \
+            -d '{"email":"admin@demo.insurecore.test","password":"InsureCore@2026"}' | grep -q accessToken
+          docker compose ps
+      - if: failure()
+        run: docker compose logs --no-color --tail 200
+      - if: always()
+        run: docker compose down -v
 
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest
+    permissions: { contents: read, security-events: write }
+    env: { GITLEAKS_VERSION: "8.24.3" }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: gitleaks/gitleaks-action@v2
-        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: Install gitleaks (pinned, checksum-verified)
+        run: |
+          base=https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION
+          curl -sSLO "$base/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep "linux_x64.tar.gz" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          tar xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+      # Scans ALL reachable history (no base^..head range), so root commits and force-pushed bases can't
+      # turn into a silent "partial scan". Any git error or finding fails the job (non-zero exit).
+      - name: Scan full git history
+        run: |
+          set -o pipefail
+          echo "Scanning $(git rev-list --count HEAD) commits up to $(git rev-parse --short HEAD)"
+          ./gitleaks git --redact --verbose --exit-code 1 --report-format sarif --report-path gitleaks.sarif . 2>&1 | tee gitleaks.log
+          ! grep -qiE "partial scan|failed to scan" gitleaks.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: gitleaks-sarif, path: "gitleaks.sarif\ngitleaks.log", if-no-files-found: warn }
+      # Dependabot PRs get a read-only token, so code-scanning upload is skipped there (the scan itself still gates).
+      - if: always() && github.actor != 'dependabot[bot]' && hashFiles('gitleaks.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v3
+        with: { sarif_file: gitleaks.sarif, category: gitleaks }
